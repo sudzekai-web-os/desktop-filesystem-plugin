@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import linctrl
+import linctrl_desktop
 
 ColumnLayout {
     id: root
@@ -12,7 +12,7 @@ ColumnLayout {
     readonly property bool windows: platform === "windows"
     readonly property bool linux: platform === "linux"
 
-    AppText { text: "Права доступа"; font.bold: true }
+    AppSubHeading { text: "Права доступа" }
     AppText {
         Layout.fillWidth: true
         visible: !root.windows && !root.linux
@@ -32,7 +32,7 @@ ColumnLayout {
         delegate: ColumnLayout {
             required property var modelData
 
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.palette.line }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Styles.currentTheme.borderColor }
             PropertyRow {
                 label: modelData.accessType === "Allow" ? "Разрешение" : "Запрет"
                 value: modelData.identitySid + (modelData.isInherited ? " (унаследовано)" : "")

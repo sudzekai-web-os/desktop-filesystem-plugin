@@ -1,7 +1,7 @@
-import linctrl
+import linctrl_desktop
 import "../FilesystemApi.js" as Api
 
-PluginRequest {
+AppRequest {
     function inspect(action, path, completed) {
         return send("GET", Api.query("files", action, path), {}, completed)
     }

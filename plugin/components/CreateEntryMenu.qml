@@ -1,18 +1,31 @@
 import QtQuick
-import QtQuick.Controls.Basic
-import linctrl
+import QtQuick.Layouts
+import linctrl_desktop
 
-Menu {
+AppPopup {
     id: root
-
     signal createEntry(bool directory)
     signal importFile()
-
-    width: 210
-    padding: 4
-    background: AppCard { radius: 8 }
-
-    AppMenuItem { text: "Создать папку…"; onTriggered: root.createEntry(true) }
-    AppMenuItem { text: "Создать файл…"; onTriggered: root.createEntry(false) }
-    AppMenuItem { text: "Импортировать файл…"; onTriggered: root.importFile() }
+    width: 240
+    focus: true
+    borderWidth: 1
+    borderColor: Styles.currentTheme.borderColor
+    contentItem: ColumnLayout {
+        spacing: 4
+        AppButton {
+            Layout.fillWidth: true
+            text: "Создать папку…"
+            onClicked: { root.close(); root.createEntry(true); }
+        }
+        AppButton {
+            Layout.fillWidth: true
+            text: "Создать файл…"
+            onClicked: { root.close(); root.createEntry(false); }
+        }
+        AppButton {
+            Layout.fillWidth: true
+            text: "Импортировать файл…"
+            onClicked: { root.close(); root.importFile(); }
+        }
+    }
 }

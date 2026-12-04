@@ -1,27 +1,31 @@
 import QtQuick
 import QtQuick.Layouts
-import linctrl
+import linctrl_desktop
 import "pages"
 
 ColumnLayout {
-    anchors.fill: parent
-    anchors.margins: 24
-    spacing: 10
-
-    SectionHeading {
-        Layout.fillWidth: true
-        title: "Файловая система"
+    id: root
+    property var serverRoot: null
+    readonly property var webClient: serverRoot?.webClient ?? null
+    readonly property var server: ApplicationService.currentServer
+    readonly property string token: server?.session.jwt ?? ""
+    readonly property string address: server?.address ?? ""
+    property bool ready: false
+    spacing: 12
+    function reset() {
+        ready = false;
+        Qt.callLater(function() { root.ready = root.token.length > 0; });
     }
-
-    AppText {
-        visible: !AccountSession.authenticated
-        text: "Войдите на сервер, чтобы открыть файловую систему."
-    }
-
+    onServerChanged: reset()
+    onTokenChanged: reset()
+    onAddressChanged: reset()
+    Component.onCompleted: reset()
+    AppHeading { Layout.fillWidth: true; text: "Файловая система" }
+    AppText { visible: !root.ready; text: "Войдите на сервер, чтобы открыть файловую систему." }
     Loader {
-        active: AccountSession.authenticated
+        active: root.ready
         Layout.fillWidth: true
         Layout.fillHeight: true
-        sourceComponent: Explorer {}
+        sourceComponent: Explorer { webClient: root.webClient }
     }
 }

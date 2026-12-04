@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import linctrl
+import linctrl_desktop
 import "../ExplorerPaths.js" as Paths
 
 AppDialog {
@@ -21,18 +21,20 @@ AppDialog {
         open()
     }
 
-    onOpened: nameField.forceActiveFocus()
+    onVisibleChanged: if (visible) nameField.forceActiveFocus()
 
-    contentItem: ColumnLayout {
+    ColumnLayout {
+        Layout.fillWidth: true
+        enabled: !root.busy
         spacing: 8
         AppText {
             Layout.fillWidth: true
             text: root.directoryPath
-            color: Theme.palette.muted
+            color: Styles.currentTheme.mutedColor
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
         }
-        AppField {
+        AppTextInput {
             id: nameField
             Layout.fillWidth: true
             placeholderText: "Название"
@@ -46,11 +48,11 @@ AppDialog {
         }
         RowLayout {
             Layout.alignment: Qt.AlignRight
-            DefaultButton { text: "Отмена"; enabled: !root.busy; onClicked: root.close() }
-            DefaultButton {
+            AppButton { text: "Отмена"; enabled: !root.busy; onClicked: root.close() }
+            AppButton {
                 id: save
                 text: "Создать"
-                primary: true
+                elementStyle: Styles.currentTheme.button.primary
                 enabled: !root.busy && root.targetPath !== ""
                 onClicked: root.submitted(root.targetPath)
             }

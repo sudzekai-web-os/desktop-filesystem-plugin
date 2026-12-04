@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import linctrl
+import linctrl_desktop
 
 AppCard {
     id: root
@@ -45,7 +45,7 @@ AppCard {
             AppText { visible: root.showModified; Layout.preferredWidth: 154; text: "Изменён (UTC)"; font.bold: true }
         }
 
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.palette.line }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Styles.currentTheme.borderColor }
 
         ListView {
             id: list
@@ -58,21 +58,19 @@ AppCard {
 
             Keys.onReturnPressed: if (!root.busy && currentIndex >= 0) root.opened(root.entries[currentIndex])
 
-            delegate: DefaultButton {
+            delegate: AppButton {
                 id: row
                 required property int index
                 required property var modelData
                 width: list.width
                 text: modelData.name
-                selected: modelData.path === root.selected || ListView.isCurrentItem && list.activeFocus
+                down: modelData.path === root.selected || ListView.isCurrentItem && list.activeFocus
                 enabled: !root.busy
 
                 contentItem: RowLayout {
-                    BootstrapIcon {
-                        Layout.preferredWidth: 16
-                        Layout.preferredHeight: 16
-                        source: row.modelData.directory ? "../icons/folder-fill.svg" : "../icons/file-earmark.svg"
-                        color: row.modelData.directory ? Theme.palette.accent : Theme.palette.muted
+                    AppIconText {
+                        text: row.modelData.directory ? "\uF3D1" : "\uF392"
+                        elementStyle: row.modelData.directory ? Styles.currentTheme.iconText.primary : Styles.currentTheme.iconText.muted
                     }
                     AppText { Layout.fillWidth: true; text: row.text; elide: Text.ElideRight }
                     AppText { Layout.preferredWidth: 80; text: root.typeText(row.modelData); elide: Text.ElideRight }

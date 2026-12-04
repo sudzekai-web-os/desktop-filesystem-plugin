@@ -1,25 +1,28 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import linctrl
+import linctrl_desktop
 import "../api"
 import "../components"
 import "../ExplorerPaths.js" as Paths
 
 ColumnLayout {
     id: root
+    property var webClient: null
 
-    property string directory: Paths.root()
+    property string directory: ""
+    property var roots: []
     property string addressError: ""
     property var entries: []
     property var selected: null
-    property var preview: null
-    property string previewTitle: ""
-    property var entryInfo: null
-    property var securityInfo: null
-    readonly property bool busy: listing.busy || directories.busy || files.busy || transfer.busy
+    readonly property bool busy: rootsRequest.busy || listing.busy || directories.busy || files.busy || transfer.busy
+
+    AppRequest { webClient: root.webClient; id: rootsRequest }
 
     DirectoryListing {
+        webClient: root.webClient
         id: listing
         onLoaded: (path, result) => {
             root.directory = path
@@ -28,16 +31,18 @@ ColumnLayout {
             addressBar.reset()
         }
     }
-    DirectoryClient { id: directories }
-    FileClient { id: files }
-    FileTransfer { id: transfer; onImported: root.navigate(root.directory) }
+    DirectoryClient { webClient: root.webClient; id: directories }
+    FileClient { webClient: root.webClient; id: files }
+    FileTransfer {
+        webClient: root.webClient
+        id: transfer; ownerWindow: root.Window.window; onImported: root.navigate(root.directory) }
 
     function navigate(path) {
         if (busy)
             return
 
         const target = Paths.normalize(path)
-        addressError = target ? "" : "Укажите адрес, начинающийся с root:\\."
+        addressError = target ? "" : "Укажите адрес доступного корня, например files:\\."
         if (!target)
             return
 
@@ -50,10 +55,6 @@ ColumnLayout {
         if (selected === entry)
             return
         selected = entry
-        preview = null
-        previewTitle = ""
-        entryInfo = null
-        securityInfo = null
     }
 
     function openEntry(entry) {
@@ -65,33 +66,13 @@ ColumnLayout {
     }
 
     function readText() {
-        if (!selected || selected.directory || busy)
-            return
-
-        const entry = selected
-        entryInfo = null
-        files.error = ""
-        files.inspect("content", entry.path, data => {
-            root.preview = data
-            root.previewTitle = entry.name
-        })
+        if (selected && !selected.directory && !busy)
+            textEditor.start(selected.path, false);
     }
 
     function showProperties() {
-        if (!selected || busy)
-            return
-
-        const entry = selected
-        const client = entry.directory ? directories : files
-        preview = null
-        entryInfo = null
-        securityInfo = null
-        directories.error = ""
-        files.error = ""
-        client.inspect("info", entry.path, info => {
-            root.entryInfo = info
-            client.inspect("security", entry.path, security => root.securityInfo = security)
-        })
+        if (selected && !busy)
+            propertiesDialog.start(selected);
     }
 
     function changePath(action, title) {
@@ -101,19 +82,51 @@ ColumnLayout {
         const entry = selected
         const client = entry.directory ? directories : files
         client.error = ""
-        pathDialog.start(action, title, entry.path, entry.directory, directory === Paths.root() ? directory : directory + "\\")
+        pathDialog.start(action, title, entry.path, entry.directory, directory === Paths.root(directory) ? directory : directory + "\\")
     }
 
     function editText() {
-        if (!selected || selected.directory || busy)
-            return
-
-        const path = selected.path
-        files.error = ""
-        files.inspect("content", path, data => textEditor.start(path, data))
+        if (selected && !selected.directory && !busy)
+            textEditor.start(selected.path, true);
     }
 
-    Component.onCompleted: navigate(directory)
+    function loadRoots() {
+        rootsRequest.send("GET", "/filesystem/roots", {}, data => {
+            roots = data || []
+            entries = []
+            selectEntry(null)
+            if (roots.length)
+                navigate(roots[0].path)
+            else
+                directory = ""
+        })
+    }
+
+    Component.onCompleted: loadRoots()
+
+    Flow {
+        Layout.fillWidth: true
+        Layout.preferredHeight: childrenRect.height
+        spacing: 8
+        AppButton { text: "Обновить корни"; elementStyle: Styles.currentTheme.button.secondary; enabled: !root.busy; onClicked: root.loadRoots() }
+        AppButton {
+            id: createButton
+            text: "Создать"
+            elementStyle: Styles.currentTheme.button.secondary
+            visible: ApplicationService.currentServer?.session.role === "Administrator"
+            enabled: !root.busy && root.directory !== ""
+            onClicked: { createMenu.directoryPath = root.directory; createMenu.popup(createButton, 0, createButton.height); }
+        }
+        AppButton { text: "Открыть"; elementStyle: Styles.currentTheme.button.secondary; enabled: !root.busy && !!root.selected; onClicked: root.openEntry(root.selected) }
+        AppButton { text: "Свойства"; elementStyle: Styles.currentTheme.button.secondary; enabled: !root.busy && !!root.selected; onClicked: root.showProperties() }
+        AppButton {
+            id: actionsButton
+            text: "Действия"
+            elementStyle: Styles.currentTheme.button.secondary
+            enabled: !root.busy && !!root.selected
+            onClicked: entryMenu.popup(actionsButton, 0, actionsButton.height)
+        }
+    }
 
     ExplorerAddressBar {
         id: addressBar
@@ -128,15 +141,45 @@ ColumnLayout {
     AppText {
         Layout.fillWidth: true
         visible: text !== ""
-        text: root.addressError || transfer.error || directories.error || files.error || listing.error
-        color: Theme.palette.accent
+        text: rootsRequest.error || (!root.busy && root.roots.length === 0 ? "Нет доступных корней" : "") || root.addressError || transfer.error || directories.error || files.error || listing.error
+        color: Styles.currentTheme.primaryColor
         wrapMode: Text.Wrap
     }
 
-    ResizableSplit {
+    SplitView {
         id: split
+        orientation: Qt.Horizontal
         Layout.fillWidth: true
         Layout.fillHeight: true
+
+        AppCard {
+            SplitView.preferredWidth: 190
+            SplitView.minimumWidth: 140
+            SplitView.maximumWidth: 320
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 8
+                AppSubHeading { text: "Доступные корни" }
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 4
+                    model: root.roots
+                    delegate: AppButton {
+                        required property var modelData
+                        width: ListView.view.width
+                        text: modelData.name
+                        down: Paths.root(root.directory) === modelData.path
+                        enabled: !root.busy
+                        onClicked: root.navigate(modelData.path)
+                        ToolTip.text: modelData.path
+                        ToolTip.visible: hovered
+                    }
+                    ScrollBar.vertical: ScrollBar {}
+                }
+            }
+        }
 
         EntryList {
             id: entryList
@@ -148,7 +191,7 @@ ColumnLayout {
             onChosen: entry => root.selectEntry(entry)
             onOpened: entry => root.openEntry(entry)
             onBackgroundContextRequested: (x, y) => {
-                if (!AccountSession.administrator)
+                if (ApplicationService.currentServer?.session.role !== "Administrator")
                     return
                 root.selectEntry(null)
                 createMenu.directoryPath = root.directory
@@ -160,29 +203,6 @@ ColumnLayout {
             }
         }
 
-        Item {
-            visible: root.preview !== null || root.entryInfo !== null
-            SplitView.minimumWidth: split.minimumPanelWidth
-            SplitView.maximumWidth: split.maximumPanelWidth
-            SplitView.preferredWidth: Math.min(300, split.maximumPanelWidth)
-
-            DetailsView {
-                anchors.fill: parent
-                visible: root.preview !== null
-                value: root.preview ?? ""
-                heading: root.previewTitle
-            }
-
-            EntryProperties {
-                anchors.fill: parent
-                visible: root.entryInfo !== null
-                entry: root.selected
-                info: root.entryInfo
-                security: root.securityInfo
-                busy: root.busy
-                securityError: root.selected?.directory ? directories.error : files.error
-            }
-        }
     }
 
     CreateEntryMenu {
@@ -199,6 +219,7 @@ ColumnLayout {
 
     CreateEntryDialog {
         id: createDialog
+        transientParent: root.Window.window
         busy: root.busy
         serverError: directory ? directories.error : files.error
         onSubmitted: path => {
@@ -217,7 +238,7 @@ ColumnLayout {
         id: entryMenu
         entry: root.selected
         busy: root.busy
-        administrator: AccountSession.administrator
+        administrator: ApplicationService.currentServer?.session.role === "Administrator"
         onOpenEntry: root.openEntry(root.selected)
         onShowProperties: root.showProperties()
         onChangePath: (action, title) => root.changePath(action, title)
@@ -227,6 +248,7 @@ ColumnLayout {
 
     PathActionDialog {
         id: pathDialog
+        transientParent: root.Window.window
         busy: root.busy
         serverError: directory ? directories.error : files.error
         onSubmitted: (mode, body) => {
@@ -242,12 +264,14 @@ ColumnLayout {
     }
 
     TextEditor {
+        webClient: root.webClient
         id: textEditor
-        busy: root.busy
-        serverError: files.error
-        onSubmitted: (mode, body) => files.saveText(mode, body, () => {
-            textEditor.close()
-            root.readText()
-        })
+        transientParent: root.Window.window
+        onSaved: root.navigate(root.directory)
+    }
+    PropertiesDialog {
+        webClient: root.webClient
+        id: propertiesDialog
+        transientParent: root.Window.window
     }
 }

@@ -1,12 +1,15 @@
 import QtQuick
 import QtQuick.Dialogs
-import linctrl
+import linctrl_desktop
+import "../api"
 import "../ExplorerPaths.js" as Paths
 
 Item {
     id: root
+    property var webClient: null
 
     property string error: ""
+    property var ownerWindow: null
     readonly property bool busy: request.busy
     signal imported()
 
@@ -23,16 +26,21 @@ Item {
         saveFile.open()
     }
 
-    PluginRequest { id: request }
+    AppRequest { webClient: root.webClient; id: request }
 
     FileDialog {
         id: openFile
+        parentWindow: root.ownerWindow
         property string directory: ""
         title: "Импорт файла"
         fileMode: FileDialog.OpenFile
 
         onAccepted: {
-            const file = DesktopFiles.read(selectedFile)
+            if (typeof File.readLocalFile !== "function") {
+                root.error = "Для импорта файлов обновите сборку LinCtrl Desktop.";
+                return;
+            }
+            const file = File.readLocalFile(selectedFile)
             if (file.error) {
                 root.error = file.error
                 return
@@ -50,13 +58,18 @@ Item {
 
     FileDialog {
         id: saveFile
+        parentWindow: root.ownerWindow
         property string path: ""
         fileMode: FileDialog.SaveFile
 
         onAccepted: {
+            if (typeof File.saveLocalFile !== "function") {
+                root.error = "Для экспорта файлов обновите сборку LinCtrl Desktop.";
+                return;
+            }
             const destination = selectedFile
             request.send("GET", "/filesystem/files/export?path=" + encodeURIComponent(path), {},
-                content => root.error = DesktopFiles.save(destination, content))
+                content => root.error = File.saveLocalFile(destination, content))
         }
     }
 

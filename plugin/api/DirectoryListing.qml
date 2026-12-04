@@ -2,6 +2,7 @@ import QtQuick
 
 QtObject {
     id: root
+    property var webClient: null
 
     readonly property bool busy: directories.busy || files.busy
     readonly property string error: directories.error || files.error || _formatError
@@ -12,8 +13,8 @@ QtObject {
     property var _files: null
     property string _formatError: ""
 
-    property DirectoryClient directories: DirectoryClient {}
-    property DirectoryClient files: DirectoryClient {}
+    property DirectoryClient directories: DirectoryClient { webClient: root.webClient }
+    property DirectoryClient files: DirectoryClient { webClient: root.webClient }
 
     function load(path) {
         if (busy)

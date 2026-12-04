@@ -1,73 +1,33 @@
 import QtQuick
-import QtQuick.Controls.Basic
-import linctrl
+import QtQuick.Layouts
+import linctrl_desktop
 
-Menu {
+AppPopup {
     id: root
-
     required property var entry
     property bool administrator: false
     property bool busy: false
     readonly property bool canChange: administrator && entry !== null
     readonly property bool canEditText: canChange && !entry.directory
-
     signal openEntry()
     signal showProperties()
     signal changePath(string action, string title)
     signal editText()
     signal exportFile()
+    width: 240
+    focus: true
+    borderWidth: 1
+    borderColor: Styles.currentTheme.borderColor
 
-    width: 215
-    padding: 4
-    background: AppCard { radius: 8 }
-
-    AppMenuItem {
-        text: "Открыть"
-        enabled: !root.busy && root.entry !== null
-        onTriggered: root.openEntry()
-    }
-    AppMenuItem {
-        text: "Свойства"
-        enabled: !root.busy && root.entry !== null
-        onTriggered: root.showProperties()
-    }
-
-    AppMenuItem {
-        text: "Экспортировать файл…"
-        visible: root.entry !== null && !root.entry.directory
-        height: root.entry !== null && !root.entry.directory ? implicitHeight : 0
-        enabled: !root.busy
-        onTriggered: root.exportFile()
-    }
-
-    MenuSeparator { visible: root.administrator; height: root.administrator ? implicitHeight : 0 }
-
-    AppMenuItem {
-        text: "Копировать…"
-        visible: root.administrator
-        height: root.administrator ? implicitHeight : 0
-        enabled: root.canChange && !root.busy
-        onTriggered: root.changePath("copy", "Копирование")
-    }
-    AppMenuItem {
-        text: "Переместить…"
-        visible: root.administrator
-        height: root.administrator ? implicitHeight : 0
-        enabled: root.canChange && !root.busy
-        onTriggered: root.changePath("move", "Перемещение")
-    }
-    AppMenuItem {
-        text: "Удалить…"
-        visible: root.administrator
-        height: root.administrator ? implicitHeight : 0
-        enabled: root.canChange && !root.busy
-        onTriggered: root.changePath("delete", "Удаление")
-    }
-    AppMenuItem {
-        text: "Изменить текст…"
-        visible: root.administrator
-        height: root.administrator ? implicitHeight : 0
-        enabled: root.canEditText && !root.busy
-        onTriggered: root.editText()
+    contentItem: ColumnLayout {
+        spacing: 4
+        AppButton { Layout.fillWidth: true; text: "Открыть"; enabled: !root.busy && !!root.entry; onClicked: { root.close(); root.openEntry(); } }
+        AppButton { Layout.fillWidth: true; text: "Свойства"; enabled: !root.busy && !!root.entry; onClicked: { root.close(); root.showProperties(); } }
+        AppButton { Layout.fillWidth: true; text: "Экспортировать файл…"; visible: root.entry !== null && !root.entry.directory; enabled: !root.busy; onClicked: { root.close(); root.exportFile(); } }
+        AppSeparator { Layout.fillWidth: true; visible: root.administrator }
+        AppButton { Layout.fillWidth: true; text: "Копировать…"; visible: root.administrator; enabled: root.canChange && !root.busy; onClicked: { root.close(); root.changePath("copy", "Копирование"); } }
+        AppButton { Layout.fillWidth: true; text: "Переместить…"; visible: root.administrator; enabled: root.canChange && !root.busy; onClicked: { root.close(); root.changePath("move", "Перемещение"); } }
+        AppButton { Layout.fillWidth: true; text: "Удалить…"; visible: root.administrator; enabled: root.canChange && !root.busy; elementStyle: Styles.currentTheme.button.danger; onClicked: { root.close(); root.changePath("delete", "Удаление"); } }
+        AppButton { Layout.fillWidth: true; text: "Изменить текст…"; visible: root.administrator; enabled: root.canEditText && !root.busy; onClicked: { root.close(); root.editText(); } }
     }
 }
